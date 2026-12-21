@@ -1,0 +1,163 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10131b">
+  <meta name="description" content="ZYNEX CRAFT — Online Multiplayer 3D Parkour">
+  <title>ZYNEX CRAFT — ONLINE PARKOUR 3D</title>
+
+  <link rel="stylesheet" href="./style.css">
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="game"></div>
+
+  <header class="topbar">
+    <div class="brand">ZYNEX <span>CRAFT</span></div>
+    <div class="online-status">
+      <span class="dot"></span> ONLINE PARKOUR 3D
+    </div>
+  </header>
+
+  <main id="app">
+    <section id="name" class="screen active">
+      <div class="panel welcome">
+        <div class="cube-logo">Z</div>
+        <p class="eyebrow">MULTIPLAYER ADVENTURE</p>
+        <h1>ZYNEX CRAFT</h1>
+        <p class="muted">ONLINE PARKOUR 3D</p>
+        <label for="nickname">YOUR NICKNAME</label>
+        <input id="nickname" maxlength="16" minlength="3"
+          placeholder="Enter nickname" autocomplete="nickname">
+        <button id="go1" class="primary">CONTINUE</button>
+        <p class="small">3–16 letters, numbers or underscore</p>
+      </div>
+    </section>
+
+    <section id="menu" class="screen">
+      <div class="panel">
+        <p class="eyebrow">WELCOME BACK</p>
+        <h1>MAIN MENU</h1>
+        <p id="welcomeName" class="muted"></p>
+        <button id="play" class="primary">PLAY ONLINE</button>
+        <button id="characters">CHARACTERS</button>
+        <button id="settings">SETTINGS</button>
+        <button id="about">ABOUT</button>
+      </div>
+    </section>
+
+    <section id="online" class="screen">
+      <div class="panel">
+        <h2>ONLINE ROOMS</h2>
+        <button id="create" class="primary">CREATE ROOM</button>
+        <div class="separator">OR JOIN A ROOM</div>
+        <input id="roomCode" maxlength="6" placeholder="6-digit room code">
+        <button id="join">JOIN ROOM</button>
+        <button class="back">BACK</button>
+      </div>
+    </section>
+
+    <section id="characters" class="screen">
+      <div class="panel wide">
+        <h2>CHOOSE CHARACTER</h2>
+        <div id="characterList" class="character-list"></div>
+        <div id="pv"></div>
+        <button id="selectCharacter" class="primary">SELECT</button>
+        <button class="back">BACK</button>
+      </div>
+    </section>
+
+    <section id="settings" class="screen">
+      <div class="panel">
+        <h2>SETTINGS</h2>
+        <label for="sfx">SOUND EFFECTS</label>
+        <input id="sfx" type="range" min="0" max="1" step="0.1">
+        <label for="music">MUSIC</label>
+        <input id="music" type="range" min="0" max="1" step="0.1">
+        <label for="quality">GRAPHICS</label>
+        <select id="quality">
+          <option value="low">LOW</option>
+          <option value="medium">MEDIUM</option>
+          <option value="high">HIGH</option>
+        </select>
+        <button class="back">BACK</button>
+      </div>
+    </section>
+
+    <section id="about" class="screen">
+      <div class="panel">
+        <h2>ABOUT</h2>
+        <p>ZYNEX CRAFT</p>
+        <p class="muted">Online Multiplayer 3D Parkour</p>
+        <p>Explore five maps, choose your character and race with friends.</p>
+        <button class="back">BACK</button>
+      </div>
+    </section>
+
+    <section id="lobby" class="screen">
+      <div class="panel wide">
+        <h2>ROOM LOBBY</h2>
+        <p>ROOM CODE: <strong id="lobbyCode">------</strong></p>
+        <div id="players"></div>
+
+        <label for="mapSelect">MAP</label>
+        <select id="mapSelect">
+          <option value="sky">SKY</option>
+          <option value="forest">FOREST</option>
+          <option value="lava">LAVA</option>
+          <option value="ice">ICE</option>
+          <option value="tower">TOWER</option>
+        </select>
+
+        <label for="diffSelect">DIFFICULTY</label>
+        <select id="diffSelect">
+          <option value="easy">EASY</option>
+          <option value="medium">MEDIUM</option>
+          <option value="hard">HARD</option>
+        </select>
+
+        <button id="ready" class="primary">READY</button>
+        <button id="start">START GAME</button>
+        <button id="leave">LEAVE ROOM</button>
+      </div>
+    </section>
+
+    <section id="results" class="screen">
+      <div class="panel wide">
+        <h2>RACE RESULTS</h2>
+        <div id="resultList"></div>
+        <button id="again" class="primary">BACK TO LOBBY</button>
+        <button id="exitResults">MAIN MENU</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="hud" class="hud hidden">
+    <div id="raceInfo"></div>
+    <div id="countdown"></div>
+    <div id="checkpoint"></div>
+  </div>
+
+  <div id="mobileControls" class="mobile-controls hidden">
+    <div id="joystick"><div id="stick"></div></div>
+    <button id="jump">JUMP</button>
+    <button id="sprint">RUN</button>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script type="module" src="./config.js"></script>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
