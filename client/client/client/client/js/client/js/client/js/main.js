@@ -46,32 +46,40 @@ const socket = io(
   { autoConnect: false, reconnection: true }
 );
 
+function normalizeCharacter(value) {
+  const found = CHARACTERS.find(c =>
+    c.id === value ||
+    c.name === value ||
+    c.id === String(value).toLowerCase()
+  );
+  return found?.id || CHARACTERS[0]?.id || 'steve';
+}
+
 let nickname = localStorage.getItem('zxName') || '';
-let selectedCharacter = localStorage.getItem('zxChar') || 'Steve';
+let selectedCharacter = normalizeCharacter(
+  localStorage.getItem('zxChar') || 'steve'
+);
+
 let room = null;
 let isHost = false;
 let ready = false;
 let gameStarted = false;
 let gameEnded = false;
-let lastTime = 0;
 let raceStart = 0;
-let selectedMap = 'sky';
-let selectedDiff = 'easy';
-
-let scene, camera, renderer, world;
-let player;
-let platforms = [];
-let remotePlayers = new Map();
-let keys = {};
-let velocity = new THREE.Vector3();
-let grounded = false;
-let canMove = false;
 let yaw = 0;
 let pitch = -0.25;
+let canMove = false;
 let jumpPressed = false;
 let sprinting = false;
 let joystickInput = { x: 0, y: 0 };
+let keys = {};
 let lastSend = 0;
+
+let scene, camera, renderer, world, player;
+let platforms = [];
+let remotePlayers = new Map();
+let velocity = new THREE.Vector3();
+let grounded = false;
 let preview = null;
 
 const clock = new THREE.Clock();
@@ -80,19 +88,16 @@ function toast(message) {
   if (!ui.toast) return;
   ui.toast.textContent = message;
   ui.toast.classList.add('show');
+
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(
-    () => ui.toast.classList.remove('show'),
-    2600
-  );
+  toast.timer = setTimeout(() => {
+    ui.toast.classList.remove('show');
+  }, 2600);
 }
 
 function showScreen(name) {
   document.querySelectorAll('[data-screen]').forEach(el => {
-    el.classList.toggle(
-      'active',
-      el.dataset.screen === name
-    );
+    el.classList.toggle('active', el.dataset.screen === name);
   });
 }
 
@@ -102,10 +107,13 @@ function connect() {
 
 function saveProfile() {
   nickname = (ui.nickname?.value || nickname).trim();
+
   if (!/^[a-zA-Z0-9_]{3,16}$/.test(nickname)) {
     toast('Nickname 3–16 ta belgi bo‘lishi kerak');
     return false;
   }
+
+  selectedCharacter = normalizeCharacter(selectedCharacter);
 
   localStorage.setItem('zxName', nickname);
   localStorage.setItem('zxChar', selectedCharacter);
@@ -117,21 +125,28 @@ function saveProfile() {
   return true;
 }
 
+/* CHARACTER MENU */
+
 function makeCharacterMenu() {
   if (!ui.characterList) return;
 
   ui.characterList.innerHTML = '';
 
-  CHARACTERS.forEach(name => {
+  CHARACTERS.forEach(character => {
     const button = document.createElement('button');
+    const id = character.id;
+    const name = character.name || id;
+
     button.className =
       'character-option' +
-      (name === selectedCharacter ? ' selected' : '');
+      (id === selectedCharacter ? ' selected' : '');
+
     button.textContent = name;
 
     button.addEventListener('click', () => {
-      selectedCharacter = name;
-      localStorage.setItem('zxChar', name);
+      selectedCharacter = id;
+      localStorage.setItem('zxChar', id);
+
       makeCharacterMenu();
       updatePreview();
     });
@@ -143,13 +158,17 @@ function makeCharacterMenu() {
 function updatePreview() {
   if (!ui.pv) return;
 
+  if (preview?.stop) preview.stop();
   ui.pv.innerHTML = '';
+
+  const width = ui.pv.clientWidth || 300;
+  const height = ui.pv.clientHeight || 180;
 
   const previewScene = new THREE.Scene();
   previewScene.background = new THREE.Color(0x202838);
 
   const previewCamera = new THREE.PerspectiveCamera(
-    35, 1, 0.1, 100
+    35, width / height, 0.1, 100
   );
 
   previewCamera.position.set(2.8, 2.2, 4);
@@ -162,11 +181,7 @@ function updatePreview() {
   previewRenderer.setPixelRatio(
     Math.min(window.devicePixelRatio, 2)
   );
-
-  previewRenderer.setSize(
-    ui.pv.clientWidth || 300,
-    ui.pv.clientHeight || 180
-  );
+  previewRenderer.setSize(width, height);
 
   ui.pv.appendChild(previewRenderer.domElement);
 
@@ -182,6 +197,7 @@ function updatePreview() {
   previewScene.add(model);
 
   let active = true;
+  let frame = 0;
 
   function draw() {
     if (!active) return;
@@ -190,15 +206,13 @@ function updatePreview() {
     animateCharacter(model, performance.now() / 1000);
     previewRenderer.render(previewScene, previewCamera);
 
-    preview.frame = requestAnimationFrame(draw);
+    frame = requestAnimationFrame(draw);
   }
-
-  if (preview?.stop) preview.stop();
 
   preview = {
     stop() {
       active = false;
-      cancelAnimationFrame(preview.frame);
+      cancelAnimationFrame(frame);
       previewRenderer.dispose();
       previewRenderer.domElement.remove();
     }
@@ -206,6 +220,8 @@ function updatePreview() {
 
   draw();
 }
+
+/* GAME SCENE */
 
 function createGameScene() {
   if (renderer) {
@@ -218,36 +234,24 @@ function createGameScene() {
   scene.fog = new THREE.Fog(0x87ceeb, 45, 180);
 
   camera = new THREE.PerspectiveCamera(
-    75,
-    innerWidth / innerHeight,
-    0.1,
-    500
+    75, innerWidth / innerHeight, 0.1, 500
   );
 
-  renderer = new THREE.WebGLRenderer({
-    antialias: true
-  });
-
-  renderer.setPixelRatio(
-    Math.min(devicePixelRatio, 2)
-  );
-
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  document.body.appendChild(renderer.domElement);
+  const gameContainer = $('game') || document.body;
+  gameContainer.appendChild(renderer.domElement);
   renderer.domElement.id = 'gameCanvas';
 
-  const hemi = new THREE.HemisphereLight(
-    0xffffff, 0x526078, 2
-  );
-  scene.add(hemi);
-
-  const sun = new THREE.DirectionalLight(
-    0xffffff, 2.2
+  scene.add(
+    new THREE.HemisphereLight(0xffffff, 0x526078, 2)
   );
 
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
   sun.position.set(25, 40, 20);
   sun.castShadow = true;
   scene.add(sun);
@@ -258,15 +262,18 @@ function createGameScene() {
   player = makeCharacter(selectedCharacter);
   world.add(player);
 
-  player.position.set(0, 0, 0);
+  player.userData.spawn = { x: 0, y: 2, z: 0 };
 
   platforms = [];
   remotePlayers.clear();
 
+  velocity.set(0, 0, 0);
+  yaw = 0;
+  pitch = -0.25;
+
   window.addEventListener('resize', resizeGame);
-  renderer.domElement.addEventListener(
-    'click', requestPointer
-  );
+
+  renderer.domElement.addEventListener('click', requestPointer);
 }
 
 function resizeGame() {
@@ -283,12 +290,6 @@ function requestPointer() {
   }
 }
 
-document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement !== renderer?.domElement) {
-    return;
-  }
-});
-
 document.addEventListener('mousemove', event => {
   if (
     document.pointerLockElement !== renderer?.domElement ||
@@ -300,9 +301,16 @@ document.addEventListener('mousemove', event => {
   pitch = THREE.MathUtils.clamp(pitch, -1.1, 0.5);
 });
 
+/* MAP */
+
 function buildWorld(mapId, diff) {
   const data = buildMap(mapId, diff);
   const theme = THEMES[mapId];
+
+  if (!theme) {
+    toast('Xarita topilmadi');
+    return;
+  }
 
   scene.background = new THREE.Color(theme.bg);
   scene.fog.color.setHex(theme.bg);
@@ -318,8 +326,6 @@ function buildWorld(mapId, diff) {
   });
 
   data.P.forEach((p, index) => {
-    const moving = p.t === 'move';
-
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(p.w, 0.7, p.d),
       p.t === 'bridge' ? bridgeMat : floorMat
@@ -334,50 +340,60 @@ function buildWorld(mapId, diff) {
       index,
       baseX: p.x,
       baseZ: p.z,
-      moving,
+      moving: p.t === 'move',
       phase: p.phase || 0
     };
 
     world.add(mesh);
     platforms.push(mesh);
 
-    if (p.t === 'cp') {
+    if (p.t === 'cp' || p.t === 'finish') {
       const marker = new THREE.Mesh(
-        new THREE.BoxGeometry(p.w * 0.6, 0.12, p.d * 0.6),
+        new THREE.BoxGeometry(
+          p.w * 0.6,
+          0.12,
+          p.d * 0.6
+        ),
         new THREE.MeshStandardMaterial({
-          color: 0x22c55e,
-          emissive: 0x14532d
+          color: p.t === 'cp' ? 0x22c55e : 0xffd700,
+          emissive: p.t === 'cp' ? 0x14532d : 0x8a5a00
         })
       );
 
-      marker.position.set(p.x, p.y + 0.08, p.z);
-      world.add(marker);
-    }
-
-    if (p.t === 'finish') {
-      const marker = new THREE.Mesh(
-        new THREE.BoxGeometry(p.w * 0.8, 0.15, p.d * 0.8),
-        new THREE.MeshStandardMaterial({
-          color: 0xffd700,
-          emissive: 0x8a5a00
-        })
+      marker.position.set(
+        p.x,
+        p.y + 0.08,
+        p.z
       );
 
-      marker.position.set(p.x, p.y + 0.12, p.z);
       world.add(marker);
     }
   });
 
   const spawn = data.P[0];
-  player.position.set(spawn.x, spawn.y, spawn.z);
 
-  return data;
+  if (spawn) {
+    const spawnData = {
+      x: spawn.x,
+      y: spawn.y,
+      z: spawn.z
+    };
+
+    player.userData.spawn = spawnData;
+    player.position.set(
+      spawn.x,
+      spawn.y + 0.2,
+      spawn.z
+    );
+  }
 }
+
+/* REMOTE PLAYERS */
 
 function makeRemote(id, name, char) {
   if (remotePlayers.has(id)) return;
 
-  const model = makeCharacter(char || 'Steve');
+  const model = makeCharacter(normalizeCharacter(char));
   world.add(model);
 
   remotePlayers.set(id, {
@@ -395,6 +411,8 @@ function removeRemote(id) {
   remotePlayers.delete(id);
 }
 
+/* LOBBY */
+
 function updateRoom(data) {
   room = data;
   isHost = room.host === socket.id;
@@ -405,6 +423,7 @@ function updateRoom(data) {
     room.players.forEach(p => {
       const item = document.createElement('div');
       item.className = 'player-row';
+
       item.textContent =
         `${p.name} — ${p.char} — ${p.ready ? 'TAYYOR' : 'KUTMOQDA'}`;
 
@@ -432,10 +451,10 @@ function enterLobby(data) {
   isHost = room.host === socket.id;
   ready = false;
 
+  if (ui.ready) ui.ready.textContent = 'TAYYORMAN';
+
   showScreen('lobby');
-
   updateRoom(room);
-
   toast('Xonaga muvaffaqiyatli kirdingiz!');
 }
 
@@ -496,18 +515,20 @@ function joinRoom() {
 function setReady() {
   if (!room) return;
 
-  ready = !ready;
+  const next = !ready;
 
-  socket.emit('ready', ready, response => {
+  socket.emit('ready', next, response => {
     if (!response?.ok) {
-      ready = false;
       toast('Tayyorlikni o‘zgartirib bo‘lmadi');
+      return;
+    }
+
+    ready = next;
+
+    if (ui.ready) {
+      ui.ready.textContent = ready ? 'TAYYOR EMASMAN' : 'TAYYORMAN';
     }
   });
-
-  if (ui.ready) {
-    ui.ready.textContent = ready ? 'TAYYOR EMASMAN' : 'TAYYORMAN';
-  }
 }
 
 function changeConfig() {
@@ -516,6 +537,10 @@ function changeConfig() {
   socket.emit('config', {
     map: ui.mapSelect?.value || 'sky',
     diff: ui.diffSelect?.value || 'easy'
+  }, response => {
+    if (response && !response.ok) {
+      toast(response.error || 'Sozlama o‘zgarmadi');
+    }
   });
 }
 
@@ -531,11 +556,22 @@ function startGame() {
 
 function leaveRoom() {
   socket.emit('leave');
+
   room = null;
   gameStarted = false;
+  gameEnded = false;
   canMove = false;
+
+  if (renderer) {
+    renderer.dispose();
+    renderer.domElement.remove();
+    renderer = null;
+  }
+
   showScreen('menu');
 }
+
+/* RACE */
 
 function beginRace(data) {
   selectedMap = data.map;
@@ -549,9 +585,11 @@ function beginRace(data) {
   canMove = false;
 
   raceStart = data.goAt;
+
   showScreen('game');
 
   if (ui.hud) ui.hud.hidden = false;
+
   if (ui.mobileControls) {
     ui.mobileControls.hidden = innerWidth > 800;
   }
@@ -562,6 +600,7 @@ function beginRace(data) {
     }
   });
 
+  clock.start();
   requestAnimationFrame(gameLoop);
 }
 
@@ -569,9 +608,10 @@ function gameLoop(now) {
   if (!gameStarted || !renderer) return;
 
   const dt = Math.min(clock.getDelta(), 0.04);
-  updateGame(dt, now);
 
+  updateGame(dt, now);
   renderer.render(scene, camera);
+
   requestAnimationFrame(gameLoop);
 }
 
@@ -583,8 +623,8 @@ function updateGame(dt, now) {
       remaining > 0 ? Math.ceil(remaining / 1000) : '';
   }
 
-  if (remaining <= 0) {
-    canMove = !gameEnded;
+  if (remaining <= 0 && !gameEnded) {
+    canMove = true;
   }
 
   updatePlatforms(now / 1000);
@@ -595,7 +635,10 @@ function updateGame(dt, now) {
 
   updateCamera();
   updateRemotePlayers(dt);
-  animateCharacter(player, now / 1000, canMove);
+
+  if (player) {
+    animateCharacter(player, now / 1000, canMove);
+  }
 
   if (Date.now() - lastSend > 70 && canMove) {
     lastSend = Date.now();
@@ -620,14 +663,18 @@ function updatePlatforms(time) {
     const p = mesh.userData;
 
     mesh.position.x =
-      p.baseX + Math.sin(time * p.speed + p.phase) * p.amp;
+      p.baseX +
+      Math.sin(time * (p.speed || 1) + p.phase) *
+      (p.amp || 0);
   });
 }
+
+/* PLAYER MOVEMENT */
 
 function movePlayer(dt) {
   const forward =
     (keys.KeyW || keys.ArrowUp ? 1 : 0) -
-    (keys.KeyS || keys.ArrowDown ? 1 : 0) -
+    (keys.KeyS || keys.ArrowDown ? 1 : 0) +
     joystickInput.y;
 
   const side =
@@ -639,7 +686,8 @@ function movePlayer(dt) {
 
   if (input.lengthSq() > 1) input.normalize();
 
-  const speed = sprinting || keys.ShiftLeft ? 10 : 6;
+  const speed =
+    sprinting || keys.ShiftLeft || keys.ShiftRight ? 10 : 6;
 
   const direction = new THREE.Vector3(
     -Math.sin(yaw), 0, -Math.cos(yaw)
@@ -663,6 +711,7 @@ function movePlayer(dt) {
 
   jumpPressed = false;
 
+  const previousY = player.position.y;
   player.position.y += velocity.y * dt;
 
   grounded = false;
@@ -672,15 +721,14 @@ function movePlayer(dt) {
 
     const dx = Math.abs(player.position.x - mesh.position.x);
     const dz = Math.abs(player.position.z - mesh.position.z);
-
     const top = mesh.position.y + 0.35;
 
     if (
       dx < p.w / 2 + 0.25 &&
       dz < p.d / 2 + 0.25 &&
       velocity.y <= 0 &&
-      player.position.y <= top + 0.15 &&
-      player.position.y >= top - 0.8
+      previousY >= top - 0.2 &&
+      player.position.y <= top + 0.15
     ) {
       player.position.y = top;
       velocity.y = 0;
@@ -705,6 +753,7 @@ function updateCamera() {
   );
 
   const distance = 5;
+
   const offset = new THREE.Vector3(
     Math.sin(yaw) * distance,
     2.4 + pitch * 2,
@@ -717,17 +766,29 @@ function updateCamera() {
 
 function updateRemotePlayers(dt) {
   remotePlayers.forEach(item => {
-    item.model.position.lerp(item.target, Math.min(1, dt * 12));
+    item.model.position.lerp(
+      item.target,
+      Math.min(1, dt * 12)
+    );
   });
 }
 
 function respawn() {
-  const spawn = player?.userData.spawn || { x: 0, y: 0, z: 0 };
+  const spawn = player?.userData.spawn || {
+    x: 0, y: 2, z: 0
+  };
 
-  player.position.set(spawn.x, spawn.y + 0.2, spawn.z);
+  player.position.set(
+    spawn.x,
+    spawn.y + 0.2,
+    spawn.z
+  );
+
   velocity.set(0, 0, 0);
   grounded = false;
 }
+
+/* RESULTS */
 
 function finishGame(results) {
   gameEnded = true;
@@ -763,12 +824,13 @@ function setCheckpoint(data) {
   player.userData.spawn = data.spawn;
 
   if (ui.checkpoint) {
-    ui.checkpoint.textContent =
-      `CHECKPOINT ${data.index}`;
+    ui.checkpoint.textContent = `CHECKPOINT ${data.index}`;
   }
 
   toast('Checkpoint saqlandi!');
 }
+
+/* CONTROLS */
 
 function bindControls() {
   document.addEventListener('keydown', event => {
@@ -793,16 +855,15 @@ function bindControls() {
     jumpPressed = true;
   });
 
-  ui.sprint?.addEventListener('pointerdown', () => {
+  ui.sprint?.addEventListener('pointerdown', event => {
+    event.preventDefault();
     sprinting = true;
   });
 
-  ui.sprint?.addEventListener('pointerup', () => {
-    sprinting = false;
-  });
-
-  ui.sprint?.addEventListener('pointercancel', () => {
-    sprinting = false;
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(type => {
+    ui.sprint?.addEventListener(type, () => {
+      sprinting = false;
+    });
   });
 
   if (ui.joystick && ui.stick) {
@@ -840,8 +901,7 @@ function bindControls() {
       const x = dx * scale;
       const y = dy * scale;
 
-      ui.stick.style.transform =
-        `translate(${x}px, ${y}px)`;
+      ui.stick.style.transform = `translate(${x}px, ${y}px)`;
 
       joystickInput = {
         x: x / max,
@@ -850,6 +910,8 @@ function bindControls() {
     }
   }
 }
+
+/* UI BUTTONS */
 
 function bindUI() {
   ui.go1?.addEventListener('click', () => {
@@ -868,11 +930,13 @@ function bindUI() {
   ui.leave?.addEventListener('click', leaveRoom);
 
   ui.again?.addEventListener('click', () => {
-    if (isHost) {
-      socket.emit('lobby', {}, response => {
-        if (!response?.ok) toast('Lobbiga qaytib bo‘lmadi');
-      });
-    }
+    if (!isHost) return;
+
+    socket.emit('lobby', {}, response => {
+      if (!response?.ok) {
+        toast('Lobbiga qaytib bo‘lmadi');
+      }
+    });
   });
 
   ui.exitResults?.addEventListener('click', leaveRoom);
@@ -884,6 +948,7 @@ function bindUI() {
     if (room) {
       socket.emit('char', selectedCharacter);
     }
+
     showScreen('menu');
   });
 
@@ -906,14 +971,28 @@ function bindUI() {
       showScreen(button.dataset.back);
     });
   });
+
+  // HTML dagi data-screen tugmalari orqali navigatsiya
+  document.querySelectorAll('button[data-screen]').forEach(button => {
+    button.addEventListener('click', () => {
+      const target = button.dataset.screen;
+
+      if (target === 'characters') {
+        makeCharacterMenu();
+        updatePreview();
+      }
+    });
+  });
 }
+
+/* SOCKET EVENTS */
 
 socket.on('connect', () => {
   console.log('Connected:', socket.id);
 });
 
 socket.on('connect_error', () => {
-  toast('Serverga ulanib bo‘lmadi. Birozdan keyin urinib ko‘ring.');
+  toast('Serverga ulanib bo‘lmadi. Keyinroq urinib ko‘ring.');
 });
 
 socket.on('room', updateRoom);
@@ -951,11 +1030,23 @@ socket.on('results', finishGame);
 socket.on('tolobby', () => {
   gameStarted = false;
   canMove = false;
+  gameEnded = false;
+
+  if (renderer) {
+    renderer.dispose();
+    renderer.domElement.remove();
+    renderer = null;
+  }
+
   showScreen('lobby');
   toast('Lobbiga qaytdingiz');
 });
 
-if (ui.nickname) ui.nickname.value = nickname;
+/* START */
+
+if (ui.nickname) {
+  ui.nickname.value = nickname;
+}
 
 bindUI();
 bindControls();
