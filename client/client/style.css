@@ -1,0 +1,416 @@
+
+:root {
+  --bg: #10131b;
+  --panel: #1a202b;
+  --panel2: #222b38;
+  --green: #8ee65b;
+  --green-dark: #4fae35;
+  --text: #f5f7fa;
+  --muted: #9ba8b8;
+  --border: rgba(255,255,255,.09);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button, input, select {
+  font: inherit;
+}
+
+button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 12px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel2);
+  color: var(--text);
+  font-weight: 800;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+button:hover {
+  border-color: var(--green);
+  transform: translateY(-2px);
+}
+
+button:active {
+  transform: scale(.98);
+}
+
+button.primary {
+  border: 0;
+  background: linear-gradient(135deg, var(--green), var(--green-dark));
+  color: #10200b;
+}
+
+input, select {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 10px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  outline: none;
+  background: #111722;
+  color: var(--text);
+}
+
+input:focus, select:focus {
+  border-color: var(--green);
+}
+
+label {
+  display: block;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+#game canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.topbar {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 66px;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(13,17,24,.88);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+}
+
+.brand {
+  font-size: 21px;
+  font-weight: 1000;
+  letter-spacing: 2px;
+}
+
+.brand span {
+  color: var(--green);
+}
+
+.online-status {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 12px var(--green);
+}
+
+#app {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 85px 16px 20px;
+}
+
+.screen {
+  display: none;
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  place-items: center;
+}
+
+.screen.active {
+  display: grid;
+}
+
+.panel {
+  width: min(420px, 100%);
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: rgba(26,32,43,.96);
+  box-shadow: 0 24px 80px rgba(0,0,0,.35);
+  text-align: center;
+  animation: appear .3s ease;
+}
+
+.panel.wide {
+  width: min(650px, 100%);
+}
+
+.welcome {
+  padding: 38px 34px;
+}
+
+.cube-logo {
+  width: 74px;
+  height: 74px;
+  margin: 0 auto 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--green), var(--green-dark));
+  color: #10200b;
+  font-size: 42px;
+  font-weight: 1000;
+  box-shadow: 0 10px 35px rgba(142,230,91,.2);
+}
+
+h1 {
+  margin: 8px 0;
+  font-size: clamp(25px, 5vw, 36px);
+  font-weight: 1000;
+  letter-spacing: 1px;
+}
+
+h2 {
+  margin-bottom: 20px;
+  font-size: 23px;
+  font-weight: 1000;
+}
+
+p {
+  line-height: 1.6;
+}
+
+.eyebrow {
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.muted, .small {
+  color: var(--muted);
+}
+
+.small {
+  margin-top: 14px;
+  font-size: 11px;
+}
+
+.separator {
+  margin: 18px 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.character-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.character-list button {
+  min-height: 80px;
+  margin: 0;
+}
+
+#pv {
+  min-height: 130px;
+}
+
+#players {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0;
+  text-align: left;
+}
+
+#players > * {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #111722;
+}
+
+#lobbyCode, #roomCodeDisplay {
+  color: var(--green);
+  font-size: 24px;
+  font-weight: 1000;
+  letter-spacing: 5px;
+}
+
+#resultsList, #resultList {
+  margin: 20px 0;
+}
+
+.game-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.game-screen.active {
+  display: block;
+}
+
+.hud {
+  position: fixed;
+  z-index: 6;
+  top: 82px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  font-weight: 900;
+  text-shadow: 0 2px 5px #000;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#countdown {
+  color: var(--green);
+  font-size: 38px;
+}
+
+#checkpoint {
+  color: var(--green);
+}
+
+.mobile-controls {
+  position: fixed;
+  z-index: 7;
+  left: 0;
+  right: 0;
+  bottom: 25px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 28px;
+  pointer-events: none;
+}
+
+#joystick {
+  width: 115px;
+  height: 115px;
+  border: 2px solid rgba(255,255,255,.25);
+  border-radius: 50%;
+  background: rgba(255,255,255,.08);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#stick {
+  width: 48px;
+  height: 48px;
+  margin: 31px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+#jump, #sprint {
+  width: 72px;
+  min-height: 58px;
+  border-radius: 50%;
+  pointer-events: auto;
+  background: rgba(30,45,32,.9);
+  color: var(--green);
+  touch-action: none;
+}
+
+.toast {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: 25px;
+  transform: translateX(-50%);
+  padding: 12px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+}
+
+.toast.show {
+  opacity: 1;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    height: 56px;
+    padding: 0 16px;
+  }
+
+  .brand {
+    font-size: 17px;
+  }
+
+  .online-status {
+    font-size: 9px;
+  }
+
+  #app {
+    padding: 70px 12px 12px;
+  }
+
+  .panel {
+    padding: 24px 18px;
+    border-radius: 18px;
+  }
+
+  .mobile-controls {
+    padding: 0 15px;
+  }
+}
